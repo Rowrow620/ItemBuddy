@@ -89,4 +89,8 @@ A portrait shows which enemy the rating applies to. On a **Situational** rating,
 
 ItemBuddy looks at how often players buy an item and how often they win with it on your hero. It compares results against specific enemies with your hero’s usual results and checks that enough matches support the rating. **Counter** comes from known item and hero interactions.
 
-Rem artwork is from Deadlock.
+## License
+
+ItemBuddy’s source code is licensed under the [MIT License](LICENSE).
+
+Rem artwork and the game assets shown in screenshots are from Deadlock.
