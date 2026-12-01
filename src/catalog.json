@@ -1,0 +1,12 @@
+{
+  "counters": {
+    "upgrade_healbane": ["Abrams", "Lady Geist", "Victor", "Shiv"],
+    "upgrade_toxic_bullets": ["Abrams", "Lady Geist", "Victor", "Shiv"],
+    "upgrade_metal_skin": ["Haze", "Wraith", "Vyper", "Venator"],
+    "upgrade_improved_bullet_armor": ["Haze", "Wraith", "Vyper", "Venator"],
+    "upgrade_deflecting_armor": ["Haze", "Wraith", "Vyper", "Infernus", "Mirage"],
+    "upgrade_regenerating_bullet_shield": ["Haze", "Wraith", "Vyper", "Venator"],
+    "upgrade_reduce_debuff_duration": ["Infernus"],
+    "upgrade_target_stun": ["Haze", "Seven", "Dynamo", "Bebop"]
+  }
+}

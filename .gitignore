@@ -1,0 +1,9 @@
+/dist/
+/data/
+/tests/
+/LOCAL_DEVELOPMENT.md
+/tools/evaluate.py
+/tools/evaluation_data.py
+/tools/matchup_benchmark.py
+/tools/matchup_comparison.py
+__pycache__/
