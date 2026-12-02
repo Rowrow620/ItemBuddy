@@ -21,10 +21,10 @@ SCRIPT = "panorama/scripts/deadlock_itembuddy"
 VPK = DIST / "ItemBuddy.vpk"
 MANIFEST = DIST / "build.json"
 SNAPSHOT = PROJECT / "data" / "matchups.json"
-UI_MODULES = ("matchups.js", "ownership.js", "shop-cards.js", "panorama-context.js", "portraits.js",
-              "panorama-geometry.js", "hover-placement.js", "tooltip-hud.js", "inline-hover.js",
-              "shop-runtime.js", "shop-move.js", "shop-dock.js", "shop-format.js",
-              "hover-advice.js", "hover.js", "shortlist-view.js", "shortlist.js", "shop.js")
+UI_MODULES = ("item-resolver.js", "economy.js", "matchups.js", "ownership.js", "shop-cards.js",
+              "panorama-context.js", "portraits.js", "panorama-geometry.js", "hover-placement.js",
+              "tooltip-hud.js", "inline-hover.js", "shop-runtime.js", "shop-move.js", "shop-dock.js",
+              "shop-format.js", "hover-advice.js", "hover.js", "shortlist-view.js", "shortlist.js", "shop.js")
 MODLOCK_URL = "https://github.com/paralin/modlock/releases/download/v0.1.121/modlock-windows-amd64.exe"
 MODLOCK_HASH = "d29d3156d21497af7cdeee76cdf6b06ac3bb41db2c81a4baa9cd59c4c04374f5"
 
@@ -110,12 +110,12 @@ def attach_shop_layout(base):
     shop.append(ET.parse(PROJECT / "src" / "shop-panel.xml").getroot())
 
 
-def bundle_script(catalog, snapshot, debug_ui):
+def bundle_script(snapshot, debug_ui):
     # Panorama loads one script. Keep the editable modules separate and
     # package them together in dependency order.
     modules = "\n".join((PROJECT / "src" / filename).read_text(encoding="utf-8") for filename in UI_MODULES)
     config = [f"const {name} = {json.dumps(value, ensure_ascii=True, separators=(',', ':'))};"
-              for name, value in (("catalog", catalog), ("snapshot", snapshot), ("debugUI", debug_ui))]
+              for name, value in (("snapshot", snapshot), ("debugUI", debug_ui))]
     return "\n".join(["(function () {", "'use strict';", *config, modules, "}());", ""])
 
 
@@ -127,9 +127,8 @@ def build(tool, game_build, archive, temp, debug_ui):
     source = temp / "content"
     package = temp / VPK.name
     raw = load_snapshot(SNAPSHOT)
-    catalog = json.loads((PROJECT / "src" / "catalog.json").read_text(encoding="utf-8"))
     snapshot = prepare_game_snapshot(raw, lambda asset: read_data(tool, archive, asset))
-    put(source, f"{SCRIPT}.js", bundle_script(catalog, snapshot, debug_ui))
+    put(source, f"{SCRIPT}.js", bundle_script(snapshot, debug_ui))
     put(source, f"{STYLE}.css", (PROJECT / "src" / "shop.css").read_text(encoding="utf-8"))
     put(source, HOST.removesuffix(".vxml_c") + ".xml", ET.tostring(base, encoding="unicode"))
 
