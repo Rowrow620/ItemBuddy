@@ -4,15 +4,12 @@ function setItemNameType(label, item) {
     }
 }
 
-function formatItemBuddyEvidence(evidence) {
-    const buy = (evidence.buy / 10).toFixed(1);
-    const games = String(evidence.count).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    return buy + "% bought · " + games + " games";
-}
-
-function formatHoverEvidence(evidence) {
-    const purchases = formatItemBuddyEvidence(evidence);
-    return Number.isFinite(evidence.win) ? (evidence.win / 10).toFixed(1) + "% wins · " + purchases : purchases;
+function formatSoulsCost(cost, hasOwnedComponent = false) {
+    if (!Number.isFinite(cost)) {
+        return "";
+    }
+    const formatted = String(cost).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return hasOwnedComponent ? "Upgrade · " + formatted : formatted;
 }
 
 function formatPurchaseTiming([first, last, lateStart, latePercent] = []) {

@@ -1,4 +1,5 @@
 function createShopCardReader(root, index, debug) {
+    const resolver = index.resolver || createItemResolver(index.itemsByName, index.itemMetadata);
     let cards = [];
     let lastHover = "";
 
@@ -6,16 +7,22 @@ function createShopCardReader(root, index, debug) {
         // Let the native mouse handlers keep control of the standard item tooltip.
         const card = cards.find(panel => panel.IsValid() && panel.BHasHoverStyle?.());
         const name = shopCardName(card);
-        if (debug && name && name !== lastHover) {
-            $.Msg("[ItemBuddy] Hovered " + name);
+        const isCorrupted = Boolean(card?.BHasClass?.("isCorrupted"));
+        const isEnhanced = Boolean(card?.BHasClass?.("isEnhanced"));
+        const item = card ? resolver.resolveFromCard(card, name) : null;
+        if (debug && (name || item) && (name || item?.name) !== lastHover) {
+            $.Msg("[ItemBuddy] Hovered " + (name || item?.name));
         }
-        lastHover = name;
-        const item = index.itemsByName.get(normalizeShopName(name));
-        if (!name || shopCardIsOwned(card) || (item && ownedIds?.has(item.id))) {
+        lastHover = name || item?.name || "";
+        if (!card || (!name && !item) || isEnhanced || shopCardIsOwned(card) || (item && ownedIds?.has(item.id))) {
             return null;
         }
-        const isVariant = card.BHasClass("isCorrupted") || card.BHasClass("isEnhanced");
-        return { name, card, item: isVariant ? null : item };
+        return {
+            name: name || item?.name || "",
+            card,
+            item,
+            isCorrupted,
+        };
     }
 
     return {

@@ -1,8 +1,30 @@
 function readMatchClock(value) {
-    const clock = /^([0-9]+):([0-5][0-9])$/.exec(String(value ?? "").trim());
+    const raw = String(value ?? "").trim();
+    const pregame = /^-([0-9]+):([0-5][0-9])$/.exec(raw);
+    if (pregame) {
+        return {
+            minute: 0,
+            display: "-" + pregame[1].padStart(2, "0") + ":" + pregame[2],
+            pregame: true,
+        };
+    }
+    const clock = /^([0-9]+):([0-5][0-9])$/.exec(raw);
     return clock
-        ? { minute: Number(clock[1]), display: clock[1].padStart(2, "0") + ":" + clock[2] }
-        : { minute: null, display: "" };
+        ? { minute: Number(clock[1]), display: clock[1].padStart(2, "0") + ":" + clock[2], pregame: false }
+        : { minute: null, display: "", pregame: false };
+}
+
+function parseSoulsValue(raw) {
+    const clean = String(raw ?? "").replace(/<[^>]*>/g, "").replace(/,/g, "").trim();
+    if (!clean) {
+        return null;
+    }
+    const scaled = /^([0-9]+(?:\.[0-9]+)?)\s*k$/i.exec(clean);
+    if (scaled) {
+        return Math.round(Number(scaled[1]) * 1000);
+    }
+    const exact = /^([0-9]+)$/.exec(clean);
+    return exact ? Number(exact[1]) : null;
 }
 
 function readShopMode(root, topBar) {
@@ -12,6 +34,19 @@ function readShopMode(root, topBar) {
         return "Sandbox";
     }
     return hasClass("connectedToHideout") || !topBar ? "Lobby" : "";
+}
+
+function isShopContextSuppressed(root) {
+    if (["gEditingBuilds", "shopStateItemDraft"].some(token =>
+        root?.BHasClass?.(token) || root?.BAscendantHasClass?.(token))) {
+        return true;
+    }
+    for (let node = root; node; node = node.GetParent?.()) {
+        if (node.paneltype === "CitadelTrainingPage") {
+            return true;
+        }
+    }
+    return false;
 }
 
 function readMatchRoster(topBar, readHero) {
@@ -24,14 +59,56 @@ function readMatchRoster(topBar, readHero) {
     // The panel IDs are fixed team slots. Find our player before choosing
     // the opposite slot, and wait when the HUD hasn't identified our side.
     if (Boolean(firstLocal) === Boolean(secondLocal)) {
-        return { localHero: null, enemies: [], enemyPanels: 0 };
+        return {
+            localHero: null,
+            enemies: [],
+            enemyPanels: 0,
+            uncatalogedEnemies: 0,
+            friendlyNetWorth: null,
+            enemyNetWorth: null,
+        };
     }
-    const opponents = firstLocal ? secondTeam : firstTeam;
-    const heroes = opponents.map(readHero).filter(Boolean);
+
+    const friendlyPanels = firstLocal ? firstTeam : secondTeam;
+    const opponentPanels = firstLocal ? secondTeam : firstTeam;
+    const sumTeamSouls = panels => {
+        let sum = 0;
+        let seen = 0;
+        for (const panel of panels) {
+            const souls = parseSoulsValue(panel?.FindChildTraverse?.("SoulsValue")?.text);
+            if (Number.isFinite(souls)) {
+                sum += souls;
+                seen += 1;
+            }
+        }
+        return seen ? sum : null;
+    };
+
+    const byId = new Map();
+    let uncatalogedEnemies = 0;
+    for (const panel of opponentPanels) {
+        const hero = readHero(panel);
+        if (!hero) {
+            uncatalogedEnemies += 1;
+            continue;
+        }
+        const souls = parseSoulsValue(panel?.FindChildTraverse?.("SoulsValue")?.text);
+        const disconnected = Boolean(panel?.BHasClass?.("Disconnected") || panel?.BHasClass?.("Abandoned"));
+        const existing = byId.get(hero.id);
+        if (!existing || (existing.disconnected && !disconnected)) {
+            byId.set(hero.id, { ...hero, souls, disconnected });
+        }
+    }
+
+    const localPanel = firstLocal || secondLocal || null;
     return {
-        localHero: readHero(firstLocal || secondLocal),
-        enemies: Array.from(new Map(heroes.map(hero => [hero.id, hero])).values()),
-        enemyPanels: opponents.length,
+        localHero: readHero(localPanel),
+        localPanel,
+        enemies: Array.from(byId.values()),
+        enemyPanels: opponentPanels.length,
+        uncatalogedEnemies,
+        friendlyNetWorth: sumTeamSouls(friendlyPanels),
+        enemyNetWorth: sumTeamSouls(opponentPanels),
     };
 }
 
@@ -72,28 +149,57 @@ function createMatchHudReader(root, index, debug) {
         return index.snapshot.heroes.find(hero => panel?.BHasClass(hero.key) || badge?.BHasClass(hero.key));
     }
 
-    return function readMatch(ownedIds) {
+    return function readMatch(readOwnedFn) {
         const shop = root.FindChildTraverse("Shop");
         const heroLabel = root.FindChildTraverse("ItemBuddyShopHero");
         const top = findTopBar();
-        const { localHero, enemies, enemyPanels } = readMatchRoster(top, namedHero);
+        const roster = readMatchRoster(top, namedHero);
         const candidates = [root, shop, root.FindChildTraverse("ShopModsContainer"),
             root.FindChildTraverse("ShopModListsContainer"), root.FindChildTraverse("HeroScenePanel")];
-        const hero = localHero || index.heroNames.get(normalizeShopName(heroLabel?.text)) ||
+        const hero = roster.localHero || index.heroNames.get(normalizeShopName(heroLabel?.text)) ||
             index.snapshot.heroes.find(entry => candidates.some(panel => panel?.BHasClass(entry.key)));
         const rawClock = top?.FindChildTraverse("GameTime")?.text;
-        const { minute, display: clock } = readMatchClock(rawClock);
+        const { minute, display: clock, pregame } = readMatchClock(rawClock);
         const mode = readShopMode(root, top);
+        const souls = parseSoulsValue(root.FindChildTraverse("hudCurGoldLabel")?.text);
+        const sessionKey = (hero?.id || "") + ":" + mode;
+        const { ownedIds, slotsUsed } = readOwnedFn(sessionKey, roster.localPanel);
+
         if (debug) {
-            const state = JSON.stringify({ hero: hero?.name, enemies: enemies.map(entry => entry.name),
-                minute, clock: rawClock, mode, shopLabel: heroLabel?.text, topBarFound: !!top,
-                enemyPanels, owned: ownedIds.size });
+            const state = JSON.stringify({
+                hero: hero?.name,
+                enemies: roster.enemies.map(entry => entry.name),
+                minute,
+                clock: rawClock,
+                mode,
+                souls,
+                friendlyNW: roster.friendlyNetWorth,
+                enemyNW: roster.enemyNetWorth,
+                slotsUsed,
+                uncatalogedEnemies: roster.uncatalogedEnemies,
+                topBarFound: !!top,
+                enemyPanels: roster.enemyPanels,
+                owned: ownedIds.size,
+            });
             if (state !== previousContext) {
                 $.Msg("[ItemBuddy] " + state);
                 previousContext = state;
             }
         }
-        return { hero, enemies, minute, clock, mode, ownedIds };
+        return {
+            hero,
+            enemies: roster.enemies,
+            uncatalogedEnemies: roster.uncatalogedEnemies,
+            minute,
+            clock,
+            pregame,
+            mode,
+            souls,
+            friendlyNetWorth: roster.friendlyNetWorth,
+            enemyNetWorth: roster.enemyNetWorth,
+            ownedIds,
+            slotsUsed,
+        };
     };
 }
 
@@ -104,6 +210,6 @@ function createShopContext(root, index, debug) {
     return {
         refreshCards: cards.refresh,
         readHovered: cards.readHovered,
-        readMatch: () => readMatch(readOwned(cards.current())),
+        readMatch: () => readMatch((sessionKey, localPanel) => readOwned(cards.current(), sessionKey, localPanel)),
     };
 }

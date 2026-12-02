@@ -46,9 +46,10 @@ function startShopPolling(root, container, { context, shortlist, hover, updateQu
         }
     }, hideShortlist);
     const refreshHover = guardShopTask("render hover", () => {
-        const hovered = live && !movePanel.isUnlocked() ? context.readHovered(live.ownedIds) : null;
+        const blocked = typeof isShopContextSuppressed === "function" && isShopContextSuppressed(root);
+        const hovered = !blocked && live && !movePanel.isUnlocked() ? context.readHovered(live.ownedIds) : null;
         if (hovered) {
-            hover.render(hovered, live, shortlist.showStats());
+            hover.render(hovered, live);
         } else {
             hover.clear();
         }

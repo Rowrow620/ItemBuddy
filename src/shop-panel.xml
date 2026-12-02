@@ -17,7 +17,7 @@
                 <Label id="ItemBuddyMatch" class="IbMatchHeading" hittest="false" />
             </Panel>
             <Button id="ItemBuddyInfo" class="IbButton IbHeaderButton"><Label text="Info" hittest="false" /></Button>
-            <Button id="ItemBuddyDetails" class="IbButton IbHeaderButton"><Label text="Stats" hittest="false" /></Button>
+            <Button id="ItemBuddyIcons" class="IbButton IbHeaderButton"><Label text="Icon" hittest="false" /></Button>
         </Panel>
         <Panel id="ItemBuddyEnemies" class="IbSection" />
         <Panel id="ItemBuddyPicks" />
@@ -29,7 +29,5 @@
             <Label id="ItemBuddyHoverRating" class="IbHoverRating" />
         </Panel>
         <Panel id="ItemBuddyHoverSummary" class="IbOpponentLine" />
-        <Panel id="ItemBuddyHoverExtra" class="IbOpponentLine" />
-        <Panel id="ItemBuddyHoverStats" class="IbOpponentLine IbOpponentStats" />
     </Panel>
 </Panel>

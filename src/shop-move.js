@@ -93,6 +93,14 @@ function bindShopPanelMove(container, panel, handle, button, icon) {
         return true;
     }, () => true));
 
+    handle.SetPanelEvent("ondblclick", () => {
+        if (unlocked && panel.IsValid()) {
+            finishDrag();
+            lastPosition = "";
+            panel.style.position = null;
+        }
+    });
+
     return {
         cancel: finishDrag,
         isUnlocked: () => unlocked,
