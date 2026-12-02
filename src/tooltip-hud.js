@@ -1,6 +1,12 @@
-function findShopTooltip(scene, name) {
-    const matches = tooltip => tooltip?.IsValid() &&
-        normalizeShopName(tooltip.FindChildTraverse("ModName")?.text) === normalizeShopName(name);
+function findShopTooltip(scene, hovered, index) {
+    if (!hovered) {
+        return null;
+    }
+    const resolver = index?.resolver;
+    const matches = tooltip => resolver
+        ? resolver.matchesTooltip(tooltip, hovered)
+        : tooltip?.IsValid() &&
+            normalizeShopName(tooltip.FindChildTraverse("ModName")?.text) === normalizeShopName(hovered.name);
     const tooltip = scene.FindChildTraverse("PrimaryTooltipContainer");
     if (matches(tooltip) && tooltip.GetParent()?.BHasClass("TooltipVisible")) {
         return tooltip;
