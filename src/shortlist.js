@@ -1,4 +1,4 @@
-function shortlistStatus(match, picks, unavailableMatchups) {
+function shortlistStatus(match, picks) {
     if (!match.hero) {
         return "Current hero unavailable.";
     }
@@ -7,12 +7,6 @@ function shortlistStatus(match, picks, unavailableMatchups) {
     }
     if (!Number.isFinite(match.minute) && match.mode !== "Sandbox") {
         return "Waiting for game to start.";
-    }
-    if (unavailableMatchups.includes(match.hero.id)) {
-        return "Showing general picks for " + match.hero.name + ".";
-    }
-    if (Number.isFinite(match.slotsUsed) && match.slotsUsed >= MAX_ITEM_SLOTS && picks.length) {
-        return "Slots full (12/12) — prioritizing component upgrades.";
     }
     if (match.uncatalogedEnemies > 0) {
         return match.uncatalogedEnemies + " enemy hero(es) missing from snapshot.";
@@ -54,7 +48,7 @@ function createShortlistController(container, index, locateItem) {
             showInfo,
             showIcons,
             timing: snapshot.timing?.[hero?.id],
-            message: shortlistStatus(match, picks, snapshot.unavailableMatchups),
+            message: shortlistStatus(match, picks),
         });
     }
 

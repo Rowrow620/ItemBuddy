@@ -1,5 +1,4 @@
 const INVENTORY_POCKETS = ["ModPurchasedPanelUniversal", "ModPurchasedPanelUniversalLocked"];
-const MAX_ITEM_SLOTS = 12;
 
 function shopCardName(card) {
     return card?.FindChildrenWithClassTraverse("modName")?.[0]?.text || "";
