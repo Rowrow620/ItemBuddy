@@ -44,16 +44,14 @@ The package is written to `dist/ItemBuddy.vpk`.
 ## In the shop
 
 <p>
-  <img src="docs/screenshots/shortlist.png" alt="Pocket’s match shortlist, with Battle Vest recommended against two enemies" width="395">
+  <img src="docs/screenshots/shortlist.png" alt="Pocket’s shortlist with item icons, prices, and six enemy portraits" width="395">
   <img src="docs/screenshots/item-counter.png" alt="Dispel Magic rated Counter beside its price, with an enemy portrait" width="395">
 </p>
 
 <details>
 <summary>Shortlist and controls</summary>
 
-![An enemy portrait selected to filter Pocket’s shortlist](docs/screenshots/shortlist-filter.png)
-
-![Three Common picks for Pocket early in a match](docs/screenshots/shortlist-common.png)
+![Pocket’s shortlist filtered by enemy, with Healing Rite rated Situational](docs/screenshots/shortlist-filter.png)
 
 ![The Info button shows common purchase windows below the picks](docs/screenshots/shortlist-info.png)
 
@@ -65,6 +63,8 @@ The package is written to `dist/ItemBuddy.vpk`.
 <summary>More item ratings</summary>
 
 ![Mystic Burst rated Common beside its price](docs/screenshots/item-rating.png)
+
+![Reactive Barrier rated Situational beside its price, with an enemy portrait](docs/screenshots/item-situational.png)
 
 ![Spirit Burn rated Generally good beside its price](docs/screenshots/item-generally-good.png)
 
