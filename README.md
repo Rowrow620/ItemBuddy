@@ -76,18 +76,20 @@ The package is written to `dist/ItemBuddy.vpk`.
 
 | Rating | What it means |
 | --- | --- |
-| **Counter** | The item counters an ability or playstyle of an enemy hero. |
-| **Good** | Strong results for your hero against a specific enemy. |
+| **Counters** | Players on your hero who bought the item had strong win results against the pictured enemy. |
 | **Generally good** | Strong results overall for your hero. |
 | **Common** | Players buy it often on your hero. |
 | **Situational** | A matchup-dependent pick or an item with mixed results. |
+| **Rare** / **Rarely bought** | Players buy it infrequently or almost never on your hero. |
 | **Low pick / low win** | Players buy it rarely and win less often with it. |
+| **Underperforms** | Players on your hero who bought it won less often than usual against the pictured enemy. |
+| **Not Enough Data** | There is too little matchup data for a win-rate comparison. |
 
-A portrait shows which enemy the rating applies to. On a **Situational** rating, it means players buy the item more often against that enemy.
+A portrait shows which enemy the rating applies to. On a **Situational** rating, it means players buy the item more often against that enemy without losing more than usual.
 
 ### How ratings are found
 
-ItemBuddy looks at how often players buy an item and how often they win with it on your hero. It compares results against specific enemies with your hero’s usual results and checks that enough matches support the rating. **Counter** comes from known item and hero interactions.
+ItemBuddy looks at how often players buy an item and how often they win with it on your hero. It compares results against specific enemies with your hero’s usual results and checks that enough matches support the rating. The shortlist and item tooltip both use **Counters** for qualifying results and show which enemies the rating applies to.
 
 ## License
 
