@@ -8,6 +8,14 @@ from urllib.error import URLError
 MIN_TIMED_PURCHASES = 100
 
 
+def _ten_minute_summary(counts, start, total):
+    late_start = start + 20
+    late_count = sum(count for minute, count in counts.items() if minute >= late_start)
+    if late_count >= total * 0.15:
+        return [start, start + 9, late_start, round(100 * late_count / total)]
+    return [start, start + 9]
+
+
 def purchase_window(counts):
     """Return a compact [first minute, last minute, late minute, late %] note."""
     total = counts.total()
@@ -26,13 +34,14 @@ def purchase_window(counts):
     for minute, count in counts.items():
         ranges[minute // 10 * 10] += count
     first = min(ranges, key=lambda start: (-ranges[start], start))
-    if ranges[first] < total * 0.45:
-        return None
-    late_start = first + 20
-    late_count = sum(count for minute, count in counts.items() if minute >= late_start)
-    if late_count >= total * 0.15:
-        return [first, first + 9, late_start, round(100 * late_count / total)]
-    return [first, first + 9]
+    if ranges[first] >= total * 0.45:
+        return _ten_minute_summary(counts, first, total)
+
+    ten_starts = {max(0, minute - 9) for minute in counts}
+    best_ten = min(ten_starts, key=lambda start: (-sum(counts[m] for m in range(start, start + 10)), start))
+    if sum(counts[m] for m in range(best_ten, best_ten + 10)) >= total * 0.45:
+        return _ten_minute_summary(counts, best_ten, total)
+    return None
 
 
 def collect_purchase_timing(snapshot, fetch):
