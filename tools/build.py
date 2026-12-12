@@ -10,6 +10,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 from game_catalog import prepare_game_snapshot
+import kv3
 from snapshot import load_snapshot
 
 
@@ -90,6 +91,13 @@ def get_build_and_archive(install):
     return build[1], archive
 
 
+def get_stock_build(stock):
+    build = re.search(r"^ClientVersion=(\d+)", (stock / "steam.inf").read_text(encoding="utf-8"), re.M)
+    if not build:
+        raise ValueError(f"Could not find the game build in {stock / 'steam.inf'}")
+    return build[1]
+
+
 def host_hash(tool, archive, output):
     run(tool, "vpk", "unpack", archive, output, HOST)
     return sha256(output / HOST)
@@ -119,15 +127,22 @@ def bundle_script(snapshot, debug_ui):
     return "\n".join(["(function () {", "'use strict';", *config, modules, "}());", ""])
 
 
-def build(tool, game_build, archive, temp, debug_ui):
+def build(tool, game_build, archive, temp, debug_ui, stock=None):
     if not SNAPSHOT.is_file():
         raise ValueError("No matchup snapshot. Run python tools/stats.py first.")
-    base = read_layout(tool, archive)
+    if stock:
+        # Decompiled game files, laid out as in GameTracking-Deadlock's game/citadel folder.
+        layout = stock / "pak01_dir" / (HOST.removesuffix(".vxml_c") + ".xml")
+        base = ET.parse(layout).getroot()
+        read_asset = lambda asset: kv3.loads((stock / "pak01_dir" / asset.removesuffix("_c")).read_text(encoding="utf-8"))
+    else:
+        base = read_layout(tool, archive)
+        read_asset = lambda asset: read_data(tool, archive, asset)
     attach_shop_layout(base)
     source = temp / "content"
     package = temp / VPK.name
     raw = load_snapshot(SNAPSHOT)
-    snapshot = prepare_game_snapshot(raw, lambda asset: read_data(tool, archive, asset))
+    snapshot = prepare_game_snapshot(raw, read_asset)
     put(source, f"{SCRIPT}.js", bundle_script(snapshot, debug_ui))
     put(source, f"{STYLE}.css", (PROJECT / "src" / "shop.css").read_text(encoding="utf-8"))
     put(source, HOST.removesuffix(".vxml_c") + ".xml", ET.tostring(base, encoding="unicode"))
@@ -139,7 +154,8 @@ def build(tool, game_build, archive, temp, debug_ui):
     if packaged_files != {HOST, f"{SCRIPT}.vjs_c", f"{STYLE}.vcss_c"}:
         raise ValueError(f"Unexpected VPK contents: {sorted(packaged_files)}")
 
-    manifest = {"build": game_build, "stock_layout": HOST, "stock_sha256": host_hash(tool, archive, temp / "stock"),
+    stock_sha256 = sha256(layout) if stock else host_hash(tool, archive, temp / "stock")
+    manifest = {"build": game_build, "stock_layout": HOST, "stock_sha256": stock_sha256,
                 "package_sha256": sha256(package), "stats_from": raw["from"], "stats_to": raw["to"]}
     package.replace(VPK)
     put(DIST, MANIFEST.name, json.dumps(manifest, indent=2) + "\n")
@@ -161,16 +177,19 @@ def main():
     parser.add_argument("--game", type=Path, default=default_install)
     parser.add_argument("--verify", action="store_true", help="Verify the existing package against the installed game")
     parser.add_argument("--debug-ui", action="store_true", help="Log in-game hero and hover detection")
+    parser.add_argument("--stock", type=Path, help="Build from GameTracking-Deadlock's game/citadel files instead of an install")
     args = parser.parse_args()
+    if args.stock and args.verify:
+        parser.error("--verify checks an install, so it does not work with --stock")
     try:
-        game_build, archive = get_build_and_archive(args.game)
+        game_build, archive = (get_stock_build(args.stock), None) if args.stock else get_build_and_archive(args.game)
         tool = compiler()
         DIST.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=DIST, prefix=".build-") as working:
             if args.verify:
                 verify(tool, game_build, archive, Path(working))
             else:
-                build(tool, game_build, archive, Path(working), args.debug_ui)
+                build(tool, game_build, archive, Path(working), args.debug_ui, args.stock)
     except (OSError, RuntimeError, ValueError, KeyError) as error:
         parser.exit(1, f"ItemBuddy: {error}\n")
 

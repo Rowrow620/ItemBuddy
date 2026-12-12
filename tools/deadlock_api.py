@@ -113,7 +113,10 @@ def _fetch_with_reader(path, reader, **parameters):
                     staged = Path(working) / cached.name
                     with gzip.open(staged, "wb") as stream:
                         stream.write(body)
-                    staged.replace(cached)
+                    try:
+                        staged.replace(cached)
+                    except PermissionError:
+                        pass  # Windows refuses while another thread holds the same cache file; the data is still good.
                 return data
         except (HTTPError, URLError, TimeoutError) as error:
             if isinstance(error, HTTPError) and error.code not in RETRYABLE_HTTP_CODES:

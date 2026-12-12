@@ -1,0 +1,67 @@
+name: Release
+
+# Every push to main makes a new release, and so does the Game update workflow after a Deadlock update.
+# The build uses the game's decompiled shop layout and item data from GameTracking-Deadlock, so it
+# needs no Deadlock install. It runs on Windows because the pinned Modlock compiler is a Windows build.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md", "LICENSE"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags, for the next version and the change list
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch the stock game files
+        run: |
+          base=https://raw.githubusercontent.com/SteamTracking/GameTracking-Deadlock/master/game/citadel
+          for file in steam.inf pak01_dir/panorama/layout/citadel_hud_hero_shop.xml pak01_dir/scripts/abilities.vdata \
+              pak01_dir/scripts/generic_data.vdata pak01_dir/scripts/heroes.vdata; do
+            curl -fsSL --create-dirs "$base/$file" -o "dist/stock/$file"
+          done
+
+      - name: Refresh the match stats
+        run: python tools/stats.py
+
+      - name: Build
+        run: python tools/build.py --stock dist/stock
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -z "$last" ]; then
+            next=v1.0.0
+            changes="- First release."
+          else
+            next=$(echo "$last" | awk -F. '{ printf "%s.%s.%d", $1, $2, $3 + 1 }')
+            changes=$(git log --no-merges --format='- %s' "$last..HEAD")
+          fi
+          game=$(python -c "import json; print(json.load(open('dist/build.json'))['build'], end='')")
+          stats=$(python -c "import json; b = json.load(open('dist/build.json')); print(b['stats_from'][:10], 'to', b['stats_to'][:10], end='')")
+          {
+            echo "Built for Deadlock build $game with match stats from $stats."
+            echo
+            echo "${changes:-No code changes, just a rebuild for the new game build.}"
+          } > notes.md
+          gh release create "$next" dist/ItemBuddy.vpk --target "$GITHUB_SHA" \
+            --title "$next · Deadlock build $game" --notes-file notes.md
